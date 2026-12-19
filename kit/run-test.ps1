@@ -188,22 +188,34 @@ foreach ($p in $passes) {
   $d = for ($k = 1; $k -lt $t.Count; $k++) { ($t[$k] - $t[$k - 1]) * 1000 }
   $mean = ($d | Measure-Object -Average).Average
   $sd = [math]::Sqrt((($d | ForEach-Object { ($_ - $mean) * ($_ - $mean) }) | Measure-Object -Average).Average)
+  # Refreshes per frame come from the frame times themselves. Windows' vblank
+  # timestamp can be several refreshes stale at high refresh rates (kit v1
+  # counted from it and got noise at 240 Hz).
+  $per = ($rows | ForEach-Object { [double]$_.refresh_seconds } | Where-Object { $_ -gt 0 } | Measure-Object -Average).Average * 1000
   $held = @{}
-  $prev = $null
-  foreach ($r in $rows) {
-    $v = [double]$r.vblank_seconds; $per = [double]$r.refresh_seconds
-    if ($per -gt 0 -and $prev -ne $null) { $n = [int][math]::Round(($v - $prev) / $per); $held["$n"] = 1 + [int]$held["$n"] }
-    $prev = $v
+  $q = @()
+  if ($per -gt 0) {
+    foreach ($x in $d) { $n = [int][math]::Round($x / $per); $q += $n; $held["$n"] = 1 + [int]$held["$n"] }
   }
+  $mode = if ($held.Count) { [int](($held.GetEnumerator() | Sort-Object Value -Descending | Select-Object -First 1).Name) } else { 0 }
+  $pairs = 0
+  for ($k = 1; $k -lt $q.Count; $k++) { if (($q[$k] - $mode) * ($q[$k - 1] - $mode) -lt 0) { $pairs++ } }
+  $sorted = @($d | Sort-Object)
   $summary[$p.name] = [ordered]@{
     frames = $rows.Count
     interval_ms_mean = [math]::Round($mean, 3)
     interval_ms_sd = [math]::Round($sd, 3)
-    refreshes_held = ($held.GetEnumerator() | Sort-Object { [int]$_.Name } |ForEach-Object { "$($_.Name) x$($_.Value)" }) -join ', '
+    interval_ms_p1 = [math]::Round($sorted[[int][math]::Floor(0.01 * ($sorted.Count - 1))], 2)
+    interval_ms_p99 = [math]::Round($sorted[[int][math]::Floor(0.99 * ($sorted.Count - 1))], 2)
+    interval_ms_max = [math]::Round($sorted[-1], 2)
+    intervals_over_20ms = @($d | Where-Object { $_ -gt 20 }).Count
+    refresh_ms = [math]::Round($per, 4)
+    refreshes_per_frame = ($held.GetEnumerator() | Sort-Object { [int]$_.Name } | ForEach-Object { "$($_.Name) x$($_.Value)" }) -join ', '
+    early_late_pairs = $pairs
   }
 }
 
-$report = [ordered]@{ kit = '1'; system = $info; answers = $answers; summary = $summary }
+$report = [ordered]@{ kit = '2'; system = $info; answers = $answers; summary = $summary }
 $report | ConvertTo-Json -Depth 6 | Set-Content -Encoding utf8 (Join-Path $out 'report.json')
 
 $zip = if ($auto) { Join-Path $here 'frame-pacing-results.zip' } else { Join-Path ([Environment]::GetFolderPath('Desktop')) 'frame-pacing-results.zip' }
