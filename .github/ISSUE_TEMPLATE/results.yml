@@ -1,0 +1,17 @@
+name: Test results
+description: Send the frame-pacing-results.zip from your Desktop
+title: "Results: "
+body:
+  - type: input
+    id: monitor
+    attributes:
+      label: Monitor and cable
+      description: Model if you know it, and HDMI or DisplayPort.
+      placeholder: "e.g. LG 27GP850, DisplayPort"
+  - type: textarea
+    id: results
+    attributes:
+      label: Results zip and anything you noticed
+      description: Drag frame-pacing-results.zip from your Desktop into this box.
+    validations:
+      required: true
