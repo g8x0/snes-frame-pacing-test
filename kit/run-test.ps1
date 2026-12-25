@@ -150,6 +150,8 @@ EnableAudio = 0
 "@ | Set-Content -Encoding ascii $ini
   $env:SNESRECOMP_FRAME_TIMING = Join-Path $dir 'timing.csv'
   $env:SNESRECOMP_RUN_FRAMES = "$FRAMES"
+  # A report left by an earlier pass or run must not pass for this one's.
+  foreach ($f in 'last_run_report.json', 'build\last_run_report.json') { Remove-Item (Join-Path $here $f) -Force -ErrorAction SilentlyContinue }
   Say ""
   Say "Pass $i of $($passes.Count): watch the scrolling..." Cyan
   try {
