@@ -80,7 +80,7 @@ try {
 } catch { $info.monitors = @('unknown') }
 try {
   $info.connections = @(Get-CimInstance -Namespace root\wmi -ClassName WmiMonitorConnectionParams -ErrorAction Stop | ForEach-Object {
-    switch ($_.VideoOutputTechnology) { 4 {'HDMI'} 5 {'HDMI'} 10 {'DisplayPort'} 11 {'DisplayPort (internal)'} 16 {'DisplayPort (internal)'} -2147483648 {'internal panel'} default { "type $($_.VideoOutputTechnology)" } } })
+    switch ($_.VideoOutputTechnology) { 4 {'DVI'} 5 {'HDMI'} 10 {'DisplayPort'} 11 {'DisplayPort (internal)'} 16 {'USB adapter'} 2147483648 {'internal panel'} default { "type $_" } } })
 } catch { $info.connections = @('unknown') }
 $info.refresh_at_start = $startHz
 $info.refresh_rates_available = $rates
